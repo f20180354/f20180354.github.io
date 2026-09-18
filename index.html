@@ -765,6 +765,50 @@
       font-size: .80rem;
     }
 
+    /* Interactive rows: papers, research threads, work roles, education, and awards
+       use the same subtle lift language as the project rows. */
+    .research-thread, .pub, .step, .edu-item, .award-item {
+      position: relative;
+      border-radius: 18px;
+      transition: transform 210ms cubic-bezier(.2,.7,.2,1),
+                  background 210ms ease, box-shadow 210ms ease,
+                  border-color 210ms ease;
+      will-change: transform;
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .research-thread:hover, .pub:hover, .edu-item:hover, .award-item:hover {
+        transform: translateY(-4px) scale(1.004);
+        background: color-mix(in srgb, var(--surface-strong) 50%, transparent);
+        box-shadow: 0 16px 38px rgba(18,18,18,.08);
+      }
+      .step:hover {
+        transform: translateX(8px) translateY(-2px);
+        background: color-mix(in srgb, var(--surface-strong) 46%, transparent);
+        box-shadow: 0 14px 34px rgba(18,18,18,.07);
+      }
+      body.dark .research-thread:hover, body.dark .pub:hover,
+      body.dark .step:hover, body.dark .edu-item:hover, body.dark .award-item:hover {
+        box-shadow: 0 18px 42px rgba(0,0,0,.28);
+      }
+    }
+
+    /* Item-level scroll entrance. Sections remain laid out normally so mobile never
+       encounters a large invisible section before IntersectionObserver fires. */
+    .scroll-pop {
+      opacity: 0;
+      transform: translateY(18px) scale(.992);
+      filter: blur(1.5px);
+      transition: opacity 560ms cubic-bezier(.2,.7,.2,1),
+                  transform 560ms cubic-bezier(.2,.7,.2,1),
+                  filter 560ms ease;
+    }
+    .scroll-pop.in-view {
+      opacity: 1;
+      transform: none;
+      filter: none;
+    }
+    .scroll-pop:nth-child(2n) { transition-delay: 35ms; }
+
     .reveal { opacity: 0; transform: translateY(16px); transition: 640ms cubic-bezier(.2,.7,.2,1); }
     .reveal.visible { opacity: 1; transform: none; }
 
@@ -812,7 +856,9 @@
       .project-result { display: block; justify-self: start; text-align: left; padding-top: 2px; }
       .project-result span { max-width: 290px; margin-left: 0; }
       .project-visual { width: min(100%, 320px); justify-self: start; }
-      .project-archive { justify-content: flex-start; }
+      .project-archive { justify-content: flex-start; margin-top: 14px; }
+      #projects { padding-bottom: 24px; }
+      #education { padding-top: 30px; }
       .pub { grid-template-columns: 1fr; gap: 7px; }
       .pub-status { grid-column: 1; }
       .timeline::before { left: 8px; }
@@ -825,6 +871,7 @@
 
     @media (prefers-reduced-motion: reduce) {
       * { scroll-behavior: auto !important; animation: none !important; transition: none !important; }
+      .scroll-pop { opacity: 1 !important; transform: none !important; filter: none !important; }
     }
   </style>
 </head>
@@ -958,7 +1005,7 @@
       </div>
     </section>
 
-    <section id="research" class="reveal">
+    <section id="research">
       <div class="section-head">
         <div>
           <div class="section-kicker">Research</div>
@@ -1016,7 +1063,7 @@
     </section>
 
 
-    <section id="publications" class="reveal">
+    <section id="publications">
       <div class="section-head">
         <div>
           <div class="section-kicker">Publications and manuscripts</div>
@@ -1073,7 +1120,7 @@
       </div>
     </section>
 
-    <section id="experience" class="reveal">
+    <section id="experience">
       <div class="section-head">
         <div>
           <div class="section-kicker">Work Experience</div>
@@ -1101,7 +1148,7 @@
       </div>
     </section>
 
-    <section id="projects" class="reveal">
+    <section id="projects">
       <div class="section-head">
         <div>
           <div class="section-kicker">Projects</div>
@@ -1241,7 +1288,7 @@
       <div class="project-archive"><a href="https://drive.google.com/file/d/1sYk2l3Q8JKgpP9ETcRjn-0XfvWxNNABF/view?usp=sharing" target="_blank" rel="noreferrer">Earlier project material ↗</a></div>
     </section>
 
-    <section id="education" class="reveal">
+    <section id="education">
       <div class="section-head">
         <div>
           <div class="section-kicker">Education</div>
@@ -1298,7 +1345,7 @@
       </div>
     </section>
 
-    <section id="contact" class="contact reveal">
+    <section id="contact" class="contact">
       <div>
         <div class="section-kicker">Contact</div>
         <h2>Get in touch.</h2>
@@ -1409,10 +1456,22 @@
       setTimeout(() => copyText.textContent = 'Copy email', 1800);
     });
 
+    // Bring individual pieces into view as the reader reaches them. This gives
+    // papers, roles, education entries, and research threads the same sense of
+    // movement as the project list without hiding an entire section at once.
+    const scrollPopTargets = document.querySelectorAll(
+      '.section-head, .research-thread, .pub, .step, .project, .project-archive, .edu-item, .award-item, .contact > *'
+    );
+    scrollPopTargets.forEach(el => el.classList.add('scroll-pop'));
     const observer = new IntersectionObserver(entries => {
-      entries.forEach(entry => { if (entry.isIntersecting) entry.target.classList.add('visible'); });
-    }, { threshold: .10 });
-    document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('in-view');
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: .08, rootMargin: '0px 0px -6% 0px' });
+    scrollPopTargets.forEach(el => observer.observe(el));
 
     const canvas = document.getElementById('field');
     const ctx = canvas.getContext('2d');
@@ -1803,5 +1862,6 @@
     requestAnimationFrame(drawProjectVisuals);
 
   </script>
+  <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "39f635b25e3b45caa5c3749ddee9ea39"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>

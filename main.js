@@ -109,6 +109,7 @@
   const iconSun = document.getElementById('themeIconSun');
   const iconMoon = document.getElementById('themeIconMoon');
   const themeMeta = document.querySelector('meta[name="theme-color"]');
+  const siteFavicon = document.getElementById('siteFavicon');
 
   function applyTheme(mode, redraw = false) {
     const isLight = mode === 'light';
@@ -120,6 +121,9 @@
     }
     if (themeMeta) {
       themeMeta.setAttribute('content', isLight ? '#faf7f2' : '#0a0b0e');
+    }
+    if (siteFavicon) {
+      siteFavicon.setAttribute('href', isLight ? 'favicon-light.svg?v=12' : 'favicon.svg?v=12');
     }
     if (redraw) {
       rebuildLabControls();

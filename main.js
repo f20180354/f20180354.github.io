@@ -1,7 +1,8 @@
 /* ==========================================================================
    Omatharv Bharat Vaidya — Visuals & UI Engine
+   - Dark & Light theme-aware palettes across every canvas
    - Atmospheric optimization-manifold contour backdrop
-   - 3-tab Hero visual overview (ExpertMuon, Q-LoRA, CALVER)
+   - 3-tab Hero visual panel (ExpertMuon, Q-LoRA, CALVER)
    - 12 paper-specific project visuals (11 animated + 1 static Fama-French plot)
    ========================================================================== */
 
@@ -11,40 +12,108 @@
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const body = document.body;
 
-  const C = {
+  const DARK_PALETTE = {
+    isLight: false,
     bg: '#0b0d12',
     panel: '#131722',
     grid: 'rgba(243, 239, 232, 0.055)',
     hair: 'rgba(243, 239, 232, 0.14)',
     hairStrong: 'rgba(243, 239, 232, 0.25)',
+    spoke: 'rgba(243, 239, 232, 0.14)',
+    edge: 'rgba(243, 239, 232, 0.28)',
+    faint: 'rgba(243, 239, 232, 0.08)',
+    dotMuted: 'rgba(243, 239, 232, 0.30)',
+    track: 'rgba(255, 255, 255, 0.07)',
+    rowBg: 'rgba(255, 255, 255, 0.03)',
+    rowBorder: 'rgba(255, 255, 255, 0.06)',
+    frameSeen: '#161b26',
+    frameUnseen: '#10131b',
+    peeler: '#d9dde6',
+    wristFill: '#1b2232',
+    palmFill: '#202738',
+    screenBg: '#18130f',
     ink: '#f3efe8',
     inkSoft: '#c9c4bb',
     muted: '#8f929d',
     orange: '#e8721c',
     orangeDeep: '#bf5700',
     orangeSoft: 'rgba(232, 114, 28, 0.16)',
+    orangeLine: 'rgba(232, 114, 28, 0.68)',
     amber: '#f5a04c',
     teal: '#34c79c',
     tealSoft: 'rgba(52, 199, 156, 0.16)',
+    tealLine: 'rgba(52, 199, 156, 0.55)',
     blue: '#6094f4',
     blueSoft: 'rgba(96, 148, 244, 0.16)',
+    blueLine: 'rgba(96, 148, 244, 0.34)',
     rose: '#e06c65',
     roseSoft: 'rgba(224, 108, 101, 0.17)',
     yellow: '#ffe438',
+    gtLabel: '#ffe438',
+    crown: '#ffe438',
     crimson: '#e53822'
   };
 
+  const LIGHT_PALETTE = {
+    isLight: true,
+    bg: '#fcfaf6',
+    panel: '#ffffff',
+    grid: 'rgba(22, 23, 26, 0.055)',
+    hair: 'rgba(22, 23, 26, 0.15)',
+    hairStrong: 'rgba(22, 23, 26, 0.28)',
+    spoke: 'rgba(22, 23, 26, 0.16)',
+    edge: 'rgba(22, 23, 26, 0.34)',
+    faint: 'rgba(22, 23, 26, 0.09)',
+    dotMuted: 'rgba(22, 23, 26, 0.34)',
+    track: 'rgba(22, 23, 26, 0.09)',
+    rowBg: 'rgba(22, 23, 26, 0.032)',
+    rowBorder: 'rgba(22, 23, 26, 0.09)',
+    frameSeen: '#ffffff',
+    frameUnseen: '#f1ece2',
+    peeler: '#4c5261',
+    wristFill: '#e8e2d6',
+    palmFill: '#f3eee4',
+    screenBg: '#f6ede2',
+    ink: '#16171a',
+    inkSoft: '#353842',
+    muted: '#5e626e',
+    orange: '#bf5700',
+    orangeDeep: '#9e4700',
+    orangeSoft: 'rgba(191, 87, 0, 0.13)',
+    orangeLine: 'rgba(191, 87, 0, 0.72)',
+    amber: '#b85400',
+    teal: '#0d8a68',
+    tealSoft: 'rgba(13, 138, 104, 0.13)',
+    tealLine: 'rgba(13, 138, 104, 0.58)',
+    blue: '#2a5ec4',
+    blueSoft: 'rgba(42, 94, 196, 0.13)',
+    blueLine: 'rgba(42, 94, 196, 0.40)',
+    rose: '#c23f37',
+    roseSoft: 'rgba(194, 63, 55, 0.13)',
+    yellow: '#ffe438',
+    gtLabel: '#9e6b00',
+    crown: '#d48b00',
+    crimson: '#d9321e'
+  };
+
+  let C = DARK_PALETTE;
+  function syncPalette() {
+    C = body.classList.contains('light') ? LIGHT_PALETTE : DARK_PALETTE;
+    return C;
+  }
+
   /* ------------------------------------------------------------------------
-     1. Theme Toggle
+     1. Theme Toggle (syncs CSS, canvas palettes, static plots & controls)
      ------------------------------------------------------------------------ */
   const themeToggle = document.getElementById('themeToggle');
   const iconSun = document.getElementById('themeIconSun');
   const iconMoon = document.getElementById('themeIconMoon');
   const themeMeta = document.querySelector('meta[name="theme-color"]');
 
-  function applyTheme(mode) {
+  function applyTheme(mode, redraw = false) {
     const isLight = mode === 'light';
     body.classList.toggle('light', isLight);
+    syncPalette();
     if (iconSun && iconMoon) {
       iconSun.style.display = isLight ? 'none' : 'block';
       iconMoon.style.display = isLight ? 'block' : 'none';
@@ -52,23 +121,23 @@
     if (themeMeta) {
       themeMeta.setAttribute('content', isLight ? '#faf7f2' : '#0a0b0e');
     }
+    if (redraw) {
+      rebuildLabControls();
+      renderStaticCanvases();
+      ambientRenderedOnce = false;
+      heroLabRendered = false;
+      if (reduceMotion) {
+        renderAmbient(performance.now());
+        renderHeroLab(performance.now());
+        renderAnimatedProjects(performance.now());
+      }
+    }
   }
 
   let savedTheme = 'dark';
   try {
     savedTheme = localStorage.getItem('ov-theme-v3') || 'dark';
   } catch (_) {}
-  applyTheme(savedTheme);
-
-  if (themeToggle) {
-    themeToggle.addEventListener('click', () => {
-      const next = body.classList.contains('light') ? 'dark' : 'light';
-      applyTheme(next);
-      try {
-        localStorage.setItem('ov-theme-v3', next);
-      } catch (_) {}
-    });
-  }
 
   /* ------------------------------------------------------------------------
      2. Mobile / Tablet Navigation Drawer
@@ -258,13 +327,12 @@
   });
 
   /* ------------------------------------------------------------------------
-     7. Research Questions (skewed toward optimization for efficient &
-        scalable training, plus 2 on Queryable LoRA and 1 on causal checks)
+     7. Research Questions
      ------------------------------------------------------------------------ */
   const typedEl = document.getElementById('researchTyped');
   const researchQuestions = [
     'Why should every expert in a Mixture-of-Experts model take the same step size when they see different tokens?',
-    'How can an optimizer detect stale expert momentum without keeping extra optimizer state?',
+    'How can we scale down updates for experts with stale momentum using only the current gradient?',
     'What happens to matrix optimizers like Muon when the training data shifts midway through pretraining?',
     'Can a shared bank of low-rank atoms replace fixed per-layer LoRA adapters?',
     'How can a local swarm of gradient samples help an optimizer step out of narrow local minima?',
@@ -341,12 +409,13 @@
   }
 
   function drawGlowDot(ctx, x, y, r, color, glowRadius = r * 3.2, glowAlpha = 0.35) {
+    const effectiveAlpha = C.isLight ? glowAlpha * 0.55 : glowAlpha;
     if (glowRadius > r) {
       const grad = ctx.createRadialGradient(x, y, 0, x, y, glowRadius);
       grad.addColorStop(0, color);
       grad.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.save();
-      ctx.globalAlpha = glowAlpha;
+      ctx.globalAlpha = effectiveAlpha;
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.arc(x, y, glowRadius, 0, Math.PI * 2);
@@ -478,7 +547,7 @@
         const y = manifoldY(x, w, h, sp.line, totalLines, now, scrollShift, smoothMouseX, smoothMouseY);
         const fade = (1 - s / trailSteps) * (isLight ? 0.55 : 0.78);
         if (s === 0) {
-          drawGlowDot(ctx, x, y, 1.7, sp.color, 9, isLight ? 0.18 : 0.30);
+          drawGlowDot(ctx, x, y, 1.7, sp.color, 9, isLight ? 0.25 : 0.30);
         } else {
           ctx.beginPath();
           ctx.arc(x, y, 1.1 * (1 - s / (trailSteps + 2)), 0, Math.PI * 2);
@@ -492,7 +561,6 @@
 
     if (!reduceMotion) requestAnimationFrame(renderAmbient);
   }
-  requestAnimationFrame(renderAmbient);
 
   /* ========================================================================
      9. Hero 3-Tab Visual Overview (ExpertMuon, Q-LoRA, CALVER)
@@ -531,7 +599,7 @@
       linkText: 'arXiv:2605.08423 ↗'
     },
     calver: {
-      caption: '<strong>CALVER (Under review):</strong> When several causal adjustment sets are valid, majority voting splits votes across them while symbolic graph checks select a verified answer.',
+      caption: '<strong>CALVER (Under review):</strong> When a causal query has several valid adjustment sets, votes split across them under majority voting. CALVER runs six symbolic graph checks to pick a valid trace.',
       link: 'https://arxiv.org/abs/2608.03506',
       linkText: 'arXiv:2608.03506 ↗'
     }
@@ -539,6 +607,7 @@
 
   function rebuildLabControls() {
     if (!labControlButtons) return;
+    syncPalette();
     labControlButtons.innerHTML = '';
 
     const label = document.createElement('span');
@@ -630,8 +699,6 @@
     });
   });
 
-  rebuildLabControls();
-
   function drawHeroExpertMuon(ctx, w, h, t) {
     drawSubtleGrid(ctx, w, h, 26);
     labState.compassLerp = lerp(labState.compassLerp, labState.compassShift ? 1 : 0, 0.08);
@@ -667,7 +734,7 @@
       ctx.beginPath();
       ctx.moveTo(cx, cy);
       ctx.lineTo(cx + Math.cos(baseAngle) * R, cy + Math.sin(baseAngle) * R);
-      ctx.strokeStyle = 'rgba(243, 239, 232, 0.14)';
+      ctx.strokeStyle = C.spoke;
       ctx.lineWidth = 1;
       ctx.stroke();
 
@@ -682,7 +749,7 @@
         ctx.moveTo(cx, cy);
         ctx.arc(cx, cy, len * 0.62, Math.min(baseAngle, updAngle), Math.max(baseAngle, updAngle));
         ctx.closePath();
-        ctx.fillStyle = align < 0.5 ? 'rgba(224, 108, 101, 0.18)' : 'rgba(232, 114, 28, 0.14)';
+        ctx.fillStyle = align < 0.5 ? C.roseSoft : C.orangeSoft;
         ctx.fill();
       }
 
@@ -707,8 +774,8 @@
     drawGlowDot(ctx, cx, cy, 5.5, C.orange, 22, 0.5);
     ctx.beginPath();
     ctx.arc(cx, cy, 5.5, 0, Math.PI * 2);
-    ctx.strokeStyle = C.ink;
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = C.panel;
+    ctx.lineWidth = 1.4;
     ctx.stroke();
 
     if (!compact) {
@@ -732,7 +799,7 @@
         ctx.fillText(`E${s.id}`, bx, y + 7);
 
         drawRoundRect(ctx, bx + 22, y + 3, barW, 8, 4);
-        ctx.fillStyle = 'rgba(255,255,255,0.06)';
+        ctx.fillStyle = C.track;
         ctx.fill();
 
         drawRoundRect(ctx, bx + 22, y + 3, barW * s.scale, 8, 4);
@@ -825,7 +892,7 @@
       ctx.beginPath();
       ctx.moveTo(srcX, srcY);
       ctx.bezierCurveTo(srcX + 36, srcY, ax - 24, acy, ax, acy);
-      ctx.strokeStyle = hot ? `rgba(232, 114, 28, ${0.25 + wt * 0.65})` : 'rgba(243,239,232,0.06)';
+      ctx.strokeStyle = hot ? C.orangeLine : C.faint;
       ctx.lineWidth = hot ? 1.8 : 0.9;
       ctx.stroke();
 
@@ -833,7 +900,7 @@
         ctx.beginPath();
         ctx.moveTo(ax + cellW, acy);
         ctx.bezierCurveTo(ax + cellW + 24, acy, dstX - 24, dstY, dstX, dstY);
-        ctx.strokeStyle = `rgba(52, 199, 156, ${0.22 + wt * 0.55})`;
+        ctx.strokeStyle = C.tealLine;
         ctx.lineWidth = 1.6;
         ctx.stroke();
 
@@ -845,7 +912,7 @@
       }
 
       drawRoundRect(ctx, ax, ay, cellW, cellH, 9);
-      ctx.fillStyle = hot ? 'rgba(232, 114, 28, 0.20)' : C.panel;
+      ctx.fillStyle = hot ? C.orangeSoft : C.panel;
       ctx.fill();
       ctx.strokeStyle = hot ? C.orange : C.hair;
       ctx.lineWidth = hot ? 1.4 : 1;
@@ -857,7 +924,7 @@
       ctx.textBaseline = 'middle';
       ctx.fillText(`C${i + 1}`, acx, acy - 6);
 
-      ctx.fillStyle = hot ? C.amber : 'rgba(143,146,157,0.7)';
+      ctx.fillStyle = hot ? C.amber : C.muted;
       ctx.font = '500 9.5px "JetBrains Mono", monospace';
       ctx.fillText(wt.toFixed(2), acx, acy + 9);
     }
@@ -883,7 +950,9 @@
         const idx = (r + c) % 8;
         const intensity = 0.14 + labState.loraWeights[idx] * 0.72 * (0.8 + 0.2 * Math.sin(t * 0.002 + r + c));
         drawRoundRect(ctx, outX + mPad + c * (mCellW + 3), outY + 29 + r * (mCellH + 3), mCellW, mCellH, 2.5);
-        ctx.fillStyle = `rgba(232, 114, 28, ${intensity.toFixed(2)})`;
+        ctx.fillStyle = C.isLight
+          ? `rgba(191, 87, 0, ${intensity.toFixed(2)})`
+          : `rgba(232, 114, 28, ${intensity.toFixed(2)})`;
         ctx.fill();
       }
     }
@@ -921,11 +990,11 @@
       const sx = p1.x + Math.cos(ang) * 16, sy = p1.y + Math.sin(ang) * 16;
       const ex = p2.x - Math.cos(ang) * 16, ey = p2.y - Math.sin(ang) * 16;
 
-      let col = 'rgba(243, 239, 232, 0.28)';
+      let col = C.edge;
       let lw = 1.4;
       if (a === 'X' && b === 'Y') { col = C.orange; lw = 2.2; }
       else if (!isCalver && isBackdoor) { col = C.rose; lw = 1.9; }
-      else if (isCalver && isBackdoor) { col = 'rgba(52, 199, 156, 0.45)'; lw = 1.4; }
+      else if (isCalver && isBackdoor) { col = C.tealLine; lw = 1.4; }
 
       drawArrow(ctx, sx, sy, ex, ey, col, lw, 6.5);
       if ((a === 'X' && b === 'Y') || (!isCalver && isBackdoor)) {
@@ -940,7 +1009,7 @@
       if (conditioned) {
         ctx.beginPath();
         ctx.arc(p.x, p.y, 19, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(52, 199, 156, 0.45)';
+        ctx.strokeStyle = C.tealLine;
         ctx.lineWidth = 1.3;
         ctx.stroke();
       }
@@ -989,9 +1058,9 @@
         ctx.lineWidth = 1.3;
         ctx.stroke();
       } else {
-        ctx.fillStyle = 'rgba(255,255,255,0.03)';
+        ctx.fillStyle = C.rowBg;
         ctx.fill();
-        ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+        ctx.strokeStyle = C.rowBorder;
         ctx.lineWidth = 1;
         ctx.stroke();
       }
@@ -1007,7 +1076,7 @@
         const sqStart = tx + tw - 96;
         row.checks.forEach((pass, j) => {
           drawRoundRect(ctx, sqStart + j * 10, midY - 4, 7, 7, 2);
-          ctx.fillStyle = pass ? (row.valid ? C.teal : C.amber) : 'rgba(255,255,255,0.08)';
+          ctx.fillStyle = pass ? (row.valid ? C.teal : C.amber) : C.track;
           ctx.fill();
         });
         ctx.fillStyle = row.valid ? C.teal : C.muted;
@@ -1016,7 +1085,7 @@
       } else {
         const barX = tx + tw - 96;
         drawRoundRect(ctx, barX, midY - 4, 52, 8, 4);
-        ctx.fillStyle = 'rgba(255,255,255,0.07)';
+        ctx.fillStyle = C.track;
         ctx.fill();
         drawRoundRect(ctx, barX, midY - 4, (row.votes / 2) * 52, 8, 4);
         ctx.fillStyle = idx === 3 ? C.rose : C.blue;
@@ -1034,6 +1103,7 @@
     if (reduceMotion && heroLabRendered) return;
     heroLabRendered = true;
 
+    syncPalette();
     const { ctx, w, h } = syncCanvasSize(heroLabCanvas, 2);
     ctx.clearRect(0, 0, w, h);
 
@@ -1043,13 +1113,12 @@
 
     if (!reduceMotion) requestAnimationFrame(renderHeroLab);
   }
-  requestAnimationFrame(renderHeroLab);
 
   /* ========================================================================
-     10. 12 Paper-Specific Project Visuals
+     10. 12 Paper-Specific Project Visuals (Theme-Aware Dark & Light)
      ======================================================================== */
 
-  /* 01 — ExpertMuon: Radial Alignment & Adaptive Step Sizes */
+  /* 01 — ExpertMuon */
   function vizCompass(ctx, w, h, t) {
     drawSubtleGrid(ctx, w, h, 24);
     const cx = w * 0.5;
@@ -1057,7 +1126,7 @@
     const R = Math.min(w, h) * 0.37;
 
     const bgGlow = ctx.createRadialGradient(cx, cy, 4, cx, cy, R * 1.35);
-    bgGlow.addColorStop(0, 'rgba(232, 114, 28, 0.14)');
+    bgGlow.addColorStop(0, C.isLight ? 'rgba(191, 87, 0, 0.09)' : 'rgba(232, 114, 28, 0.14)');
     bgGlow.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = bgGlow;
     ctx.beginPath();
@@ -1082,7 +1151,7 @@
       ctx.beginPath();
       ctx.moveTo(cx, cy);
       ctx.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R);
-      ctx.strokeStyle = 'rgba(243, 239, 232, 0.13)';
+      ctx.strokeStyle = C.spoke;
       ctx.lineWidth = 1;
       ctx.stroke();
 
@@ -1134,7 +1203,7 @@
       ctx.beginPath();
       ctx.moveTo(leftX + 22, cy);
       ctx.bezierCurveTo(leftX + 54, cy, ax - 24, acy, ax, acy);
-      ctx.strokeStyle = isOn ? 'rgba(232, 114, 28, 0.72)' : 'rgba(243,239,232,0.08)';
+      ctx.strokeStyle = isOn ? C.orangeLine : C.faint;
       ctx.lineWidth = isOn ? 1.7 : 0.9;
       ctx.stroke();
 
@@ -1142,7 +1211,7 @@
         ctx.beginPath();
         ctx.moveTo(ax + cw, acy);
         ctx.bezierCurveTo(ax + cw + 24, acy, rightX - 42, cy, rightX - 24, cy);
-        ctx.strokeStyle = 'rgba(52, 199, 156, 0.65)';
+        ctx.strokeStyle = C.tealLine;
         ctx.lineWidth = 1.6;
         ctx.stroke();
 
@@ -1205,7 +1274,7 @@
       const sx = a.x + Math.cos(ang) * 14, sy = a.y + Math.sin(ang) * 14;
       const ex = b.x - Math.cos(ang) * 14, ey = b.y - Math.sin(ang) * 14;
       const isXY = i === 3 && j === 4;
-      drawArrow(ctx, sx, sy, ex, ey, isXY ? C.orange : (active.valid ? 'rgba(52,199,156,0.45)' : 'rgba(224,108,101,0.55)'), isXY ? 2 : 1.3, 6);
+      drawArrow(ctx, sx, sy, ex, ey, isXY ? C.orange : (active.valid ? C.tealLine : C.rose), isXY ? 2 : 1.3, 6);
     });
 
     pts.forEach((p, idx) => {
@@ -1228,7 +1297,7 @@
       const y = h * 0.16 + i * (h * 0.185);
       const sel = i === activeRow;
       drawRoundRect(ctx, rx, y, rw, h * 0.145, 7);
-      ctx.fillStyle = sel ? (row.valid ? C.tealSoft : C.roseSoft) : 'rgba(255,255,255,0.03)';
+      ctx.fillStyle = sel ? (row.valid ? C.tealSoft : C.roseSoft) : C.rowBg;
       ctx.fill();
       ctx.strokeStyle = sel ? (row.valid ? C.teal : C.rose) : C.hair;
       ctx.lineWidth = sel ? 1.3 : 0.9;
@@ -1245,17 +1314,14 @@
     });
   }
 
-  /* 04 — OSTC (kellyjqw/OSTC): Peeling Mango Causal Frame Stream,
-     Ground-Truth vs Predicted Timelines & GRU Progress Head */
+  /* 04 — OSTC (Peeling Mango Causal Stream + GT/Pred Timelines + Progress Head) */
   function vizOstc(ctx, w, h, t) {
     drawSubtleGrid(ctx, w, h, 24);
     const padX = 18;
     const innerW = w - padX * 2;
-    // Causal playback cursor from T=0s to T=39s (matching teaser_ostc.png)
     const prog = (t * 0.00014) % 1;
     const sec = Math.round(prog * 39);
 
-    // Header row
     ctx.font = '600 9.5px "JetBrains Mono", monospace';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
@@ -1265,14 +1331,13 @@
     ctx.fillStyle = C.amber;
     ctx.fillText(`t = ${sec}s / 39s`, w - padX, 11);
 
-    // 5 keyframe thumbnails showing mango peeling progression (T=0, 12, 17, 22, 36s)
     const nFrames = 5;
     const gap = 8;
     const fw = (innerW - gap * (nFrames - 1)) / nFrames;
     const fh = h * 0.31;
     const fy = 31;
     const frameTimes = [0.06, 0.28, 0.48, 0.68, 0.88];
-    const frameStates = [0, 1, 1, 2, 2]; // 0=BG, 1=In-Progress, 2=Finished
+    const frameStates = [0, 1, 1, 2, 2];
     const stateCols = [C.rose, C.blue, C.teal];
 
     for (let i = 0; i < nFrames; i++) {
@@ -1282,22 +1347,20 @@
       const st = frameStates[i];
 
       drawRoundRect(ctx, fx, fy, fw, fh, 7);
-      ctx.fillStyle = seen ? '#161b26' : '#10131b';
+      ctx.fillStyle = seen ? C.frameSeen : C.frameUnseen;
       ctx.fill();
       ctx.strokeStyle = isCur ? C.orange : (seen ? stateCols[st] : C.hair);
       ctx.lineWidth = isCur ? 1.7 : 1;
       ctx.stroke();
 
-      // Stylized mango silhouette transforming across frames
       const mx = fx + fw * 0.5;
       const my = fy + fh * 0.48;
       const rx = Math.min(fw * 0.24, fh * 0.30);
       const ry = Math.min(fw * 0.18, fh * 0.22);
 
       ctx.save();
-      ctx.globalAlpha = seen ? 1 : 0.32;
+      ctx.globalAlpha = seen ? 1 : 0.34;
       if (st === 0) {
-        // Whole unpeeled mango (green-red skin)
         ctx.beginPath();
         ctx.ellipse(mx, my, rx, ry, -0.25, 0, Math.PI * 2);
         const mg = ctx.createLinearGradient(mx - rx, my, mx + rx, my);
@@ -1307,25 +1370,21 @@
         ctx.fillStyle = mg;
         ctx.fill();
       } else if (st === 1) {
-        // Peeling in progress: golden flesh exposed + peeling curl
         ctx.beginPath();
         ctx.ellipse(mx, my, rx, ry, -0.22, 0, Math.PI * 2);
         ctx.fillStyle = '#f2b838';
         ctx.fill();
-        // Remaining skin strip on left half
         ctx.beginPath();
         ctx.ellipse(mx - rx * 0.32, my, rx * 0.52, ry * 0.88, -0.22, Math.PI * 0.5, Math.PI * 1.5);
         ctx.fillStyle = '#479458';
         ctx.fill();
-        // Peeler stroke line
         ctx.beginPath();
         ctx.moveTo(mx - 2, my - ry - 3);
         ctx.lineTo(mx + 6, my + ry + 3);
-        ctx.strokeStyle = '#d9dde6';
+        ctx.strokeStyle = C.peeler;
         ctx.lineWidth = 1.6;
         ctx.stroke();
       } else {
-        // Finished: fully peeled golden mango
         ctx.beginPath();
         ctx.ellipse(mx, my, rx * 0.96, ry * 0.92, -0.18, 0, Math.PI * 2);
         const fg = ctx.createRadialGradient(mx - 3, my - 3, 2, mx, my, rx);
@@ -1336,7 +1395,6 @@
       }
       ctx.restore();
 
-      // Tiny timestamp inside frame bottom
       ctx.fillStyle = seen ? C.inkSoft : C.muted;
       ctx.font = '500 8px "JetBrains Mono", monospace';
       ctx.textAlign = 'center';
@@ -1344,20 +1402,17 @@
       ctx.fillText(`${Math.round(frameTimes[i] * 39)}s`, mx, fy + fh - 3);
     }
 
-    // Dual Timeline Bars (matching teaser_ostc.png: GT vs Pred)
     const barX = padX + 36;
     const barW = innerW - 36;
     const gtY = fy + fh + 14;
     const predY = gtY + 20;
     const barH = 12;
 
-    // Ground Truth segments: BG [0..0.31], In-Progress [0.31..0.56], Finished [0.56..1.0]
     const segsGT = [
       { a: 0.0, b: 0.31, col: C.rose },
       { a: 0.31, b: 0.56, col: C.blue },
       { a: 0.56, b: 1.0, col: C.teal }
     ];
-    // Online Causal Pred segments (slight realistic 1-frame causal lag)
     const segsPred = [
       { a: 0.0, b: 0.33, col: C.rose },
       { a: 0.33, b: 0.59, col: C.blue },
@@ -1372,18 +1427,16 @@
     ctx.fillStyle = C.amber;
     ctx.fillText('Pred', padX, predY + barH * 0.5);
 
-    // Draw full GT bar
     segsGT.forEach((s) => {
       drawRoundRect(ctx, barX + s.a * barW, gtY, (s.b - s.a) * barW - 1, barH, 3);
       ctx.fillStyle = s.col;
-      ctx.globalAlpha = 0.78;
+      ctx.globalAlpha = 0.80;
       ctx.fill();
       ctx.globalAlpha = 1;
     });
 
-    // Draw Pred track + causal filled portion up to current playback `prog`
     drawRoundRect(ctx, barX, predY, barW, barH, 3);
-    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+    ctx.fillStyle = C.track;
     ctx.fill();
 
     segsPred.forEach((s) => {
@@ -1395,7 +1448,6 @@
       }
     });
 
-    // Causal playhead across GT, Pred, and progress head
     const cursorX = barX + prog * barW;
     ctx.beginPath();
     ctx.moveTo(cursorX, gtY - 4);
@@ -1405,7 +1457,6 @@
     ctx.stroke();
     drawGlowDot(ctx, cursorX, predY + barH * 0.5, 3, C.orange, 10, 0.55);
 
-    // GRU Progress Head sigmoid curve p_t in [0,1] (from model.py)
     const pTop = predY + barH + 14;
     const pBot = h - 24;
     ctx.fillStyle = C.muted;
@@ -1427,7 +1478,6 @@
     ctx.lineWidth = 1.8;
     ctx.stroke();
 
-    // Compact legend at very bottom
     const legY = h - 9;
     ctx.font = '500 8.5px "JetBrains Mono", monospace';
     ctx.textBaseline = 'middle';
@@ -1456,8 +1506,8 @@
     const denseCenter = { x: w * 0.32, y: h * 0.65 };
 
     [
-      { c: moeCenter, col: 'rgba(232, 114, 28, 0.16)', stroke: 'rgba(232, 114, 28, 0.35)', rx: w * 0.21, ry: h * 0.25 },
-      { c: denseCenter, col: 'rgba(96, 148, 244, 0.14)', stroke: 'rgba(96, 148, 244, 0.32)', rx: w * 0.22, ry: h * 0.24 }
+      { c: moeCenter, col: C.orangeSoft, stroke: C.orangeLine, rx: w * 0.21, ry: h * 0.25 },
+      { c: denseCenter, col: C.blueSoft, stroke: C.blueLine, rx: w * 0.22, ry: h * 0.24 }
     ].forEach((cl) => {
       ctx.beginPath();
       ctx.ellipse(cl.c.x, cl.c.y, cl.rx, cl.ry, -0.22, 0, Math.PI * 2);
@@ -1469,7 +1519,7 @@
     ctx.beginPath();
     ctx.moveTo(w * 0.20, h * 0.16);
     ctx.lineTo(w * 0.80, h * 0.84);
-    ctx.strokeStyle = 'rgba(243, 239, 232, 0.22)';
+    ctx.strokeStyle = C.hairStrong;
     ctx.lineWidth = 1.2;
     ctx.stroke();
 
@@ -1491,20 +1541,18 @@
     ctx.fillText('DENSE LLMs', w * 0.12, h * 0.90);
   }
 
-  /* 06 — Particle-based Sparse Gaussian Process Optimizer (arXiv:2211.14517):
-     Explicit Worker Particles θⁱ in Gaussian ε-ball sampling ∇L to guide
-     the crowned Queen θ⁰ out of a narrow local minimum into the global min! */
+  /* 06 — ParticleGP: Worker Particles θⁱ & Crowned Queen θ⁰ */
   function vizGP(ctx, w, h, t) {
     drawSubtleGrid(ctx, w, h, 24);
-
-    // Non-convex landscape contours: narrow local min (left) vs deep global min (right)
     const loc = { x: w * 0.29, y: h * 0.58 };
     const glob = { x: w * 0.74, y: h * 0.44 };
 
     [15, 29, 43].forEach((r, idx) => {
       ctx.beginPath();
       ctx.ellipse(loc.x, loc.y, r * 1.08, r * 0.78, -0.15, 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(96, 148, 244, ${0.30 - idx * 0.07})`;
+      ctx.strokeStyle = C.isLight
+        ? `rgba(42, 94, 196, ${0.34 - idx * 0.08})`
+        : `rgba(96, 148, 244, ${0.30 - idx * 0.07})`;
       ctx.lineWidth = 1;
       ctx.stroke();
     });
@@ -1512,19 +1560,18 @@
     [18, 36, 54, 72].forEach((r, idx) => {
       ctx.beginPath();
       ctx.ellipse(glob.x, glob.y, r * 1.15, r * 0.80, 0.16, 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(52, 199, 156, ${0.34 - idx * 0.06})`;
+      ctx.strokeStyle = C.isLight
+        ? `rgba(13, 138, 104, ${0.38 - idx * 0.07})`
+        : `rgba(52, 199, 156, ${0.34 - idx * 0.06})`;
       ctx.lineWidth = 1.1;
       ctx.stroke();
     });
 
-    // Queen's trajectory escaping local minimum -> saddle -> global minimum
     const cycle = (t * 0.00016) % 1;
-    // Smooth eased path with pause at global minimum before resetting
     const uPath = Math.min(1, cycle / 0.84);
     const ease = uPath < 0.5 ? 2 * uPath * uPath : 1 - Math.pow(-2 * uPath + 2, 2) / 2;
 
     function queenPos(u) {
-      // Cubic Bezier curving out of local basin over ridge into global basin
       const p0 = { x: w * 0.24, y: h * 0.62 };
       const p1 = { x: w * 0.34, y: h * 0.30 };
       const p2 = { x: w * 0.56, y: h * 0.68 };
@@ -1536,28 +1583,23 @@
       };
     }
 
-    // Draw Queen's path trail so far
     ctx.beginPath();
-    const trailPts = 44;
-    for (let i = 0; i <= trailPts; i++) {
-      const pu = (i / trailPts) * ease;
-      const pt = queenPos(pu);
+    for (let i = 0; i <= 44; i++) {
+      const pt = queenPos((i / 44) * ease);
       if (i === 0) ctx.moveTo(pt.x, pt.y);
       else ctx.lineTo(pt.x, pt.y);
     }
-    ctx.strokeStyle = 'rgba(232, 114, 28, 0.72)';
+    ctx.strokeStyle = C.orangeLine;
     ctx.lineWidth = 2;
     ctx.stroke();
 
     const q = queenPos(ease);
     const qNext = queenPos(Math.min(1, ease + 0.08));
-    // Gaussian sampling ball N(θ⁰, Σ_t) shrinks as Queen nears global optimum
     const sigmaR = lerp(42, 24, ease);
 
-    // Translucent GP covariance halo around the Queen
     const halo = ctx.createRadialGradient(q.x, q.y, 4, q.x, q.y, sigmaR);
-    halo.addColorStop(0, 'rgba(96, 148, 244, 0.16)');
-    halo.addColorStop(1, 'rgba(96, 148, 244, 0.0)');
+    halo.addColorStop(0, C.blueSoft);
+    halo.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = halo;
     ctx.beginPath();
     ctx.arc(q.x, q.y, sigmaR, 0, Math.PI * 2);
@@ -1565,13 +1607,12 @@
 
     ctx.beginPath();
     ctx.arc(q.x, q.y, sigmaR, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(96, 148, 244, 0.45)';
+    ctx.strokeStyle = C.blueLine;
     ctx.setLineDash([4, 3]);
     ctx.lineWidth = 1;
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // 12 worker particles θⁱ sampled around the Queen, feeding gradients to GP
     const nWorkers = 12;
     for (let i = 0; i < nWorkers; i++) {
       const ang = (i / nWorkers) * Math.PI * 2 + Math.sin(t * 0.0011 + i) * 0.25;
@@ -1579,21 +1620,17 @@
       const px = q.x + Math.cos(ang) * rad;
       const py = q.y + Math.sin(ang) * rad;
 
-      // GP kernel correlation line from particle back to Queen
       ctx.beginPath();
       ctx.moveTo(px, py);
       ctx.lineTo(q.x, q.y);
-      ctx.strokeStyle = 'rgba(96, 148, 244, 0.22)';
+      ctx.strokeStyle = C.blueSoft;
       ctx.lineWidth = 0.85;
       ctx.stroke();
 
-      // Local gradient sample vector pointing toward lower loss
       const gAng = Math.atan2(glob.y - py, glob.x - px) + Math.sin(i * 1.7) * 0.35;
-      const gx = px + Math.cos(gAng) * 9;
-      const gy = py + Math.sin(gAng) * 9;
       ctx.beginPath();
       ctx.moveTo(px, py);
-      ctx.lineTo(gx, gy);
+      ctx.lineTo(px + Math.cos(gAng) * 9, py + Math.sin(gAng) * 9);
       ctx.strokeStyle = C.teal;
       ctx.lineWidth = 1.1;
       ctx.stroke();
@@ -1601,13 +1638,11 @@
       drawGlowDot(ctx, px, py, 2.5, C.blue, 6, 0.4);
     }
 
-    // GP-predicted descent vector for the Queen
     if (ease < 0.96) {
       const stepAng = Math.atan2(qNext.y - q.y, qNext.x - q.x);
       drawArrow(ctx, q.x, q.y, q.x + Math.cos(stepAng) * 26, q.y + Math.sin(stepAng) * 26, C.amber, 2, 6.5);
     }
 
-    // The Queen θ⁰ — glowing burnt-orange diamond + tiny 3-point crown above!
     drawGlowDot(ctx, q.x, q.y, 6, C.orange, 20, 0.6);
     ctx.save();
     ctx.translate(q.x, q.y);
@@ -1619,11 +1654,10 @@
     ctx.closePath();
     ctx.fillStyle = C.orange;
     ctx.fill();
-    ctx.strokeStyle = C.ink;
-    ctx.lineWidth = 1.3;
+    ctx.strokeStyle = C.panel;
+    ctx.lineWidth = 1.4;
     ctx.stroke();
 
-    // Small crisp gold crown above the Queen
     ctx.beginPath();
     ctx.moveTo(-5, -10.5);
     ctx.lineTo(-4, -15.5);
@@ -1633,11 +1667,10 @@
     ctx.lineTo(4, -15.5);
     ctx.lineTo(5, -10.5);
     ctx.closePath();
-    ctx.fillStyle = C.yellow;
+    ctx.fillStyle = C.crown;
     ctx.fill();
     ctx.restore();
 
-    // Clean non-overlapping labels
     ctx.font = '600 9.5px "JetBrains Mono", monospace';
     ctx.textAlign = 'left';
     ctx.fillStyle = C.amber;
@@ -1661,12 +1694,16 @@
     [16, 32, 48, 64].forEach((r, idx) => {
       ctx.beginPath();
       ctx.ellipse(leftWell.x, leftWell.y, r * 1.1, r * 0.78, -0.2, 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(96, 148, 244, ${0.26 - idx * 0.05})`;
+      ctx.strokeStyle = C.isLight
+        ? `rgba(42, 94, 196, ${0.30 - idx * 0.06})`
+        : `rgba(96, 148, 244, ${0.26 - idx * 0.05})`;
       ctx.lineWidth = 1; ctx.stroke();
 
       ctx.beginPath();
       ctx.ellipse(globalWell.x, globalWell.y, r * 1.2, r * 0.84, 0.18, 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(232, 114, 28, ${0.34 - idx * 0.06})`;
+      ctx.strokeStyle = C.isLight
+        ? `rgba(191, 87, 0, ${0.36 - idx * 0.07})`
+        : `rgba(232, 114, 28, ${0.34 - idx * 0.06})`;
       ctx.lineWidth = 1.1; ctx.stroke();
     });
 
@@ -1678,7 +1715,7 @@
       if (i === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
-    ctx.strokeStyle = 'rgba(232, 114, 28, 0.30)';
+    ctx.strokeStyle = C.isLight ? 'rgba(191, 87, 0, 0.34)' : 'rgba(232, 114, 28, 0.30)';
     ctx.lineWidth = 1.4;
     ctx.stroke();
 
@@ -1691,7 +1728,9 @@
       else {
         ctx.beginPath();
         ctx.arc(x, y, 2.2 * (1 - k / 14), 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(245, 160, 76, ${(1 - k / 13) * 0.55})`;
+        ctx.fillStyle = C.isLight
+          ? `rgba(191, 87, 0, ${(1 - k / 13) * 0.50})`
+          : `rgba(245, 160, 76, ${(1 - k / 13) * 0.55})`;
         ctx.fill();
       }
     }
@@ -1729,8 +1768,8 @@
         if (i === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
-      ctx.strokeStyle = p === 3 ? C.orange : 'rgba(96, 148, 244, 0.34)';
-      ctx.lineWidth = p === 3 ? 2.2 : 1.1;
+      ctx.strokeStyle = p === 3 ? C.orange : C.blueLine;
+      ctx.lineWidth = p === 3 ? 2.2 : 1.15;
       ctx.stroke();
     }
 
@@ -1738,39 +1777,35 @@
       const u = ((k * 0.22 + t * 0.00012) % 0.88) + 0.08;
       drawGlowDot(ctx, lerp(x0, x1, u), midY - Math.sin(u * Math.PI * 1.3) * h * 0.12, 3.2, k % 2 === 0 ? C.teal : C.amber, 10, 0.45);
     }
-    drawGlowDot(ctx, x0, midY, 4.2, C.ink, 12, 0.4);
+    drawGlowDot(ctx, x0, midY, 4.2, C.ink, 12, 0.35);
   }
 
-  /* 09 — Lie-Group Latent Representations for Belief-Space Navigation:
-     SO(3) Belief Sphere -> Articulated Robotic Hand -> Shadow Puppet Projection */
+  /* 09 — Lie-Group VAE: SO(3) Belief -> Articulated Robotic Hand -> Shadow Puppet */
   function vizLie(ctx, w, h, t) {
     drawSubtleGrid(ctx, w, h, 24);
     const phase = Math.sin(t * 0.0013);
-    const alignProgress = 0.5 + 0.5 * Math.sin(t * 0.0009); // belief narrows toward target
+    const alignProgress = 0.5 + 0.5 * Math.sin(t * 0.0009);
 
-    // 1. Left: Compact SO(3) Latent Sphere + Belief Covariance Ellipse
     const sx = w * 0.17;
     const sy = h * 0.54;
     const sR = Math.min(w * 0.12, h * 0.29);
 
     ctx.beginPath();
     ctx.arc(sx, sy, sR, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(96, 148, 244, 0.06)';
+    ctx.fillStyle = C.blueSoft;
     ctx.fill();
     ctx.strokeStyle = C.hairStrong;
     ctx.lineWidth = 1.1;
     ctx.stroke();
 
-    // Equator & meridian
     ctx.beginPath();
     ctx.ellipse(sx, sy, sR, sR * 0.36, 0.18, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(243,239,232,0.16)';
+    ctx.strokeStyle = C.spoke;
     ctx.stroke();
     ctx.beginPath();
     ctx.ellipse(sx, sy, sR * 0.38, sR, 0.1, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Shrinking belief-space uncertainty ellipse sliding along geodesic
     const bx = sx + lerp(-sR * 0.36, sR * 0.28, alignProgress);
     const by = sy + lerp(sR * 0.24, -sR * 0.26, alignProgress);
     const bRad = lerp(14, 6, alignProgress);
@@ -1788,20 +1823,17 @@
     ctx.textAlign = 'center';
     ctx.fillText('SO(3) belief', sx, sy + sR + 15);
 
-    // Arrow from SO(3) latent VAE to Robotic Hand
     drawArrow(ctx, sx + sR + 8, sy, w * 0.37, sy, C.orange, 1.3, 5.5);
 
-    // 2. Center: Articulated 5-Finger Robotic Hand rotating smoothly
     const hx = w * 0.49;
     const hy = h * 0.60;
     const handRot = -0.14 + phase * 0.12;
     const scale = Math.min(w / 480, h / 260);
 
-    // Warm light beam cone from behind hand onto the shadow screen (right)
     const screenX = w * 0.82;
     const beam = ctx.createLinearGradient(hx - 10, hy - 12, screenX, h * 0.5);
-    beam.addColorStop(0, 'rgba(232, 114, 28, 0.16)');
-    beam.addColorStop(1, 'rgba(232, 114, 28, 0.03)');
+    beam.addColorStop(0, C.orangeSoft);
+    beam.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.beginPath();
     ctx.moveTo(hx - 14, hy - 20);
     ctx.lineTo(screenX - 8, h * 0.16);
@@ -1816,31 +1848,27 @@
     ctx.rotate(handRot);
     ctx.scale(scale, scale);
 
-    // Wrist actuator
     drawRoundRect(ctx, -15, 22, 30, 18, 4);
-    ctx.fillStyle = '#1b2232';
+    ctx.fillStyle = C.wristFill;
     ctx.fill();
     ctx.strokeStyle = C.blue;
     ctx.lineWidth = 1.3;
     ctx.stroke();
 
-    // Mechanical Palm
     drawRoundRect(ctx, -20, -18, 40, 40, 9);
-    ctx.fillStyle = '#202738';
+    ctx.fillStyle = C.palmFill;
     ctx.fill();
     ctx.strokeStyle = C.inkSoft;
     ctx.lineWidth = 1.4;
     ctx.stroke();
 
-    // Central attitude coordinate dot on palm
     drawGlowDot(ctx, 0, 2, 3.2, C.orange, 9, 0.5);
 
-    // 4 articulated fingers (index, middle, ring, pinky) + thumb
     const fingers = [
-      { bx: -14, by: -18, l1: 22, l2: 16, a1: -0.26 + phase * 0.18, a2: 0.25 + phase * 0.14 }, // index (ear 1)
-      { bx: -4,  by: -19, l1: 25, l2: 17, a1: -0.06 - phase * 0.12, a2: 0.16 },                // middle (ear 2)
-      { bx: 6,   by: -18, l1: 21, l2: 15, a1: 0.28 + phase * 0.10,  a2: 0.45 },                // ring (snout)
-      { bx: 15,  by: -15, l1: 17, l2: 12, a1: 0.56 + phase * 0.16,  a2: 0.42 }                 // pinky (jaw)
+      { bx: -14, by: -18, l1: 22, l2: 16, a1: -0.26 + phase * 0.18, a2: 0.25 + phase * 0.14 },
+      { bx: -4,  by: -19, l1: 25, l2: 17, a1: -0.06 - phase * 0.12, a2: 0.16 },
+      { bx: 6,   by: -18, l1: 21, l2: 15, a1: 0.28 + phase * 0.10,  a2: 0.45 },
+      { bx: 15,  by: -15, l1: 17, l2: 12, a1: 0.56 + phase * 0.16,  a2: 0.42 }
     ];
 
     fingers.forEach((f) => {
@@ -1859,12 +1887,10 @@
       ctx.lineJoin = 'round';
       ctx.stroke();
 
-      // Mechanical joint pins
       drawGlowDot(ctx, f.bx, f.by, 2.2, C.orange, 0, 0);
       drawGlowDot(ctx, j1x, j1y, 2.1, C.teal, 0, 0);
     });
 
-    // Articulated thumb on left
     const t1x = -20 - 14, t1y = 4 - 12;
     const t2x = t1x - 10, t2y = t1y - 10 + phase * 4;
     ctx.beginPath();
@@ -1877,7 +1903,6 @@
     ctx.stroke();
     drawGlowDot(ctx, -20, 4, 2.2, C.orange, 0, 0);
     drawGlowDot(ctx, t1x, t1y, 2.1, C.teal, 0, 0);
-
     ctx.restore();
 
     ctx.fillStyle = C.inkSoft;
@@ -1885,20 +1910,18 @@
     ctx.textAlign = 'center';
     ctx.fillText('robotic hand', hx, h - 14);
 
-    // 3. Right: Projection Screen with Shadow-Puppet Silhouette + Dashed Target
     const sw = w * 0.24;
     const sh = h * 0.72;
     const scrLeft = w - sw - 16;
     const scrTop = h * 0.14;
 
     drawRoundRect(ctx, scrLeft, scrTop, sw, sh, 8);
-    ctx.fillStyle = '#18130f';
+    ctx.fillStyle = C.screenBg;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(232, 114, 28, 0.45)';
+    ctx.strokeStyle = C.orangeLine;
     ctx.lineWidth = 1.2;
     ctx.stroke();
 
-    // Helper to draw stylized wolf/rabbit shadow-puppet head silhouette
     function tracePuppet(px, py, rot, sc) {
       ctx.save();
       ctx.translate(px, py);
@@ -1907,14 +1930,14 @@
       ctx.beginPath();
       ctx.moveTo(-22, 24);
       ctx.lineTo(-22, 0);
-      ctx.lineTo(-14, -26); // back ear
+      ctx.lineTo(-14, -26);
       ctx.lineTo(-6, -8);
-      ctx.lineTo(0, -28);   // front ear
+      ctx.lineTo(0, -28);
       ctx.lineTo(6, -6);
-      ctx.lineTo(24, -2);   // upper snout
+      ctx.lineTo(24, -2);
       ctx.lineTo(22, 6);
       ctx.lineTo(8, 8);
-      ctx.lineTo(20, 14);   // lower jaw
+      ctx.lineTo(20, 14);
       ctx.lineTo(14, 20);
       ctx.lineTo(-4, 16);
       ctx.lineTo(-10, 24);
@@ -1926,7 +1949,6 @@
     const pcy = scrTop + sh * 0.52;
     const pScale = Math.min(sw / 72, sh / 78);
 
-    // Target shadow outline (dashed emerald)
     tracePuppet(pcx, pcy, 0, pScale);
     ctx.strokeStyle = C.teal;
     ctx.setLineDash([3, 3]);
@@ -1934,12 +1956,11 @@
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Actual cast shadow silhouette aligning toward target
     const errRot = (1 - alignProgress) * 0.26 * Math.sin(t * 0.0013);
     tracePuppet(pcx, pcy, errRot, pScale);
-    ctx.fillStyle = 'rgba(232, 114, 28, 0.34)';
+    ctx.fillStyle = C.isLight ? 'rgba(191, 87, 0, 0.24)' : 'rgba(232, 114, 28, 0.34)';
     ctx.fill();
-    ctx.strokeStyle = C.amber;
+    ctx.strokeStyle = C.orange;
     ctx.lineWidth = 1.3;
     ctx.stroke();
 
@@ -1949,18 +1970,13 @@
     ctx.fillText('SHADOW TARGET', pcx, scrTop + 13);
   }
 
-  /* 10 — Schrödinger Solver (arXiv:2104.04795):
-     1D Particle-in-a-Box PINN trained with EM-PSO + Probability Norm R(p)
-     Alternating between n=1 (E1 -> 4.9347) and n=2 (E2 -> 19.7383) */
+  /* 10 — Schrödinger Solver (EM-PSO PINN on Particle-in-a-Box) */
   function vizSchrodinger(ctx, w, h, t) {
     drawSubtleGrid(ctx, w, h, 24);
-
-    // 7-second training cycle alternating n=1 and n=2 (exact Section VI experiments)
     const period = 6800;
     const modeIdx = Math.floor(t / period) % 2;
     const n = modeIdx + 1;
     const localU = (t % period) / period;
-    // Fast EM-PSO convergence from epoch 0 -> 1, then hold steady briefly
     const conv = Math.min(1, localU / 0.72);
     const ease = 1 - Math.pow(1 - conv, 3);
 
@@ -1970,7 +1986,6 @@
     const curProb = lerp(0.32, 1.0001, ease);
     const curLoss = lerp(1.45, n === 1 ? 0.016 : 0.029, ease);
 
-    // Left panel: Potential well x in [0, 1], V = infinity walls
     const padL = 24;
     const wellW = w * 0.56;
     const wellTop = 28;
@@ -1983,7 +1998,6 @@
     ctx.textAlign = 'left';
     ctx.fillText(`Particle-in-a-Box · n=${n} (EM-PSO)`, padL, 16);
 
-    // Potential well walls (V = ∞)
     ctx.strokeStyle = C.hairStrong;
     ctx.lineWidth = 1.6;
     ctx.beginPath();
@@ -1993,17 +2007,15 @@
     ctx.lineTo(padL + wellW, wellTop);
     ctx.stroke();
 
-    // Zero baseline inside box
     ctx.beginPath();
     ctx.moveTo(padL, wellMid);
     ctx.lineTo(padL + wellW, wellMid);
-    ctx.strokeStyle = 'rgba(243,239,232,0.12)';
+    ctx.strokeStyle = C.hair;
     ctx.setLineDash([3, 3]);
     ctx.lineWidth = 1;
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Analytical target ψ_n(x) = √2 sin(nπx) (dashed teal)
     ctx.beginPath();
     for (let i = 0; i <= 72; i++) {
       const u = i / 72;
@@ -2012,20 +2024,18 @@
       if (i === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
-    ctx.strokeStyle = 'rgba(52, 199, 156, 0.72)';
+    ctx.strokeStyle = C.teal;
     ctx.setLineDash([4, 3]);
     ctx.lineWidth = 1.4;
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // EM-PSO PINN prediction ψ̂(x) converging from noisy initial guess
     function predPsi(u) {
       const target = Math.sin(n * Math.PI * u);
       const err = (1 - ease) * (0.55 * Math.sin((n + 1.5) * Math.PI * u + 0.7) - 0.35 * target);
-      return (target + err) * Math.sin(Math.PI * u * 1.0); // boundary mask u(1-u)
+      return (target + err) * Math.sin(Math.PI * u);
     }
 
-    // Shaded |ψ̂(x)|² probability density
     ctx.beginPath();
     ctx.moveTo(padL, wellMid);
     for (let i = 0; i <= 72; i++) {
@@ -2035,10 +2045,9 @@
     }
     ctx.lineTo(padL + wellW, wellMid);
     ctx.closePath();
-    ctx.fillStyle = 'rgba(232, 114, 28, 0.16)';
+    ctx.fillStyle = C.orangeSoft;
     ctx.fill();
 
-    // Solid burnt-orange EM-PSO predicted wavefunction
     ctx.beginPath();
     for (let i = 0; i <= 72; i++) {
       const u = i / 72;
@@ -2051,13 +2060,11 @@
     ctx.lineWidth = 2.2;
     ctx.stroke();
 
-    // Swarm collocation points settling onto ψ_n(x)
     for (let k = 1; k <= 7; k++) {
       const u = k / 8;
       const x = padL + u * wellW;
       const jitter = (1 - ease) * Math.sin(t * 0.008 + k * 2.1) * 14;
-      const y = wellMid - predPsi(u) * amp + jitter;
-      drawGlowDot(ctx, x, y, 2.7, C.amber, 8, 0.45);
+      drawGlowDot(ctx, x, wellMid - predPsi(u) * amp + jitter, 2.7, C.amber, 8, 0.45);
     }
 
     ctx.fillStyle = C.muted;
@@ -2067,11 +2074,9 @@
     ctx.textAlign = 'right';
     ctx.fillText('x=1 (V=∞)', padL + wellW, wellBot + 13);
 
-    // Right panel: Live paper telemetry (Eigenenergy E, Prob Norm R(p), PDE Residual D[f])
     const rx = padL + wellW + 16;
     const rw = w - rx - 16;
 
-    // Box 1: Eigenenergy E
     drawRoundRect(ctx, rx, wellTop, rw, 44, 8);
     ctx.fillStyle = C.panel; ctx.fill();
     ctx.strokeStyle = C.hair; ctx.lineWidth = 1; ctx.stroke();
@@ -2087,11 +2092,10 @@
     ctx.textAlign = 'right';
     ctx.fillText(`exact ${exactE.toFixed(2)}`, rx + rw - 8, wellTop + 32);
 
-    // Box 2: Probability Regularization ∫|ψ|²dx -> 1
     const b2Y = wellTop + 52;
     drawRoundRect(ctx, rx, b2Y, rw, 44, 8);
     ctx.fillStyle = C.panel; ctx.fill();
-    ctx.strokeStyle = C.hair; ctx.stroke();
+    ctx.strokeStyle = C.hair; ctx.lineWidth = 1; ctx.stroke();
     ctx.fillStyle = C.muted;
     ctx.textAlign = 'left';
     ctx.fillText('∫|ψ|²dx  R(p)', rx + 10, b2Y + 14);
@@ -2099,16 +2103,15 @@
     ctx.textAlign = 'right';
     ctx.fillText(curProb.toFixed(3), rx + rw - 8, b2Y + 14);
     drawRoundRect(ctx, rx + 10, b2Y + 25, rw - 20, 8, 4);
-    ctx.fillStyle = 'rgba(255,255,255,0.07)'; ctx.fill();
+    ctx.fillStyle = C.track; ctx.fill();
     drawRoundRect(ctx, rx + 10, b2Y + 25, (rw - 20) * Math.min(1, curProb), 8, 4);
     ctx.fillStyle = C.teal; ctx.fill();
 
-    // Box 3: PDE Residual D[f] decay sparkline
     const b3Y = b2Y + 52;
     const b3H = Math.max(44, wellBot - b3Y);
     drawRoundRect(ctx, rx, b3Y, rw, b3H, 8);
     ctx.fillStyle = C.panel; ctx.fill();
-    ctx.strokeStyle = C.hair; ctx.stroke();
+    ctx.strokeStyle = C.hair; ctx.lineWidth = 1; ctx.stroke();
     ctx.fillStyle = C.muted;
     ctx.textAlign = 'left';
     ctx.fillText('PDE LOSS D[ψ̂]', rx + 10, b3Y + 14);
@@ -2133,10 +2136,7 @@
     ctx.stroke();
   }
 
-  /* 11 — ISRO RRSC Jodhpur Satellite Segmentation (RRSC Compre Report.pdf):
-     Vibrant 3-panel triptych matching Pages 38, 42, 46–47!
-     Alternates between Solar Farms (DeepLabV3+) and Sand Dunes (U-Net) with
-     warm Rajasthan desert imagery + signature Solaris crimson-red & bright-yellow masks! */
+  /* 11 — ISRO RRSC Jodhpur Satellite Segmentation */
   function vizIsro(ctx, w, h, t) {
     const padX = 16;
     const topY = 26;
@@ -2145,7 +2145,6 @@
     const panelH = Math.min(h - topY - 24, panelW * 1.02);
     const py = topY + (h - topY - 22 - panelH) * 0.5;
 
-    // Alternate cleanly between Solar Farms (DeepLabV3+) and Sand Dunes (U-Net)
     const scenePeriod = 5600;
     const isSolar = Math.floor(t / scenePeriod) % 2 === 0;
     const scanU = ((t % scenePeriod) / scenePeriod);
@@ -2157,11 +2156,9 @@
     ctx.fillStyle = C.amber;
     ctx.fillText(isSolar ? 'RRSC JODHPUR · SOLAR FARMS (DeepLabV3+)' : 'RRSC JODHPUR · SAND DUNES (U-Net)', padX, 8);
 
-    // Polygon shapes inspired directly by Report Fig. 38, 46 (Solar) & Fig. 49 (Sand Dunes)
     function traceSolarPoly(ox, oy, pw, ph, smooth = false) {
       ctx.beginPath();
       if (!smooth) {
-        // Sharp polygonal Ground Truth boundary (Page 46)
         ctx.moveTo(ox + pw * 0.28, oy + ph * 0.98);
         ctx.lineTo(ox + pw * 0.34, oy + ph * 0.50);
         ctx.lineTo(ox + pw * 0.56, oy + ph * 0.36);
@@ -2170,7 +2167,6 @@
         ctx.lineTo(ox + pw * 0.76, oy + ph * 0.80);
         ctx.lineTo(ox + pw * 0.72, oy + ph * 0.98);
       } else {
-        // Softened DeepLabV3+ predicted mask silhouette (Page 46 right)
         ctx.moveTo(ox + pw * 0.30, oy + ph * 0.98);
         ctx.quadraticCurveTo(ox + pw * 0.31, oy + ph * 0.52, ox + pw * 0.54, oy + ph * 0.40);
         ctx.quadraticCurveTo(ox + pw * 0.78, oy + ph * 0.38, ox + pw * 0.76, oy + ph * 0.62);
@@ -2202,7 +2198,7 @@
     const x2 = padX + panelW + gap;
     const x3 = padX + (panelW + gap) * 2;
 
-    // --- PANEL 1: Vibrant Satellite Tile (Warm Rajasthan Desert Ochre + Dark Blue Solar Panels / Rippled Dunes) ---
+    // Panel 1: Satellite RGB Tile
     ctx.save();
     drawRoundRect(ctx, x1, py, panelW, panelH, 6);
     ctx.clip();
@@ -2220,7 +2216,6 @@
     ctx.fillStyle = sandGrad;
     ctx.fillRect(x1, py, panelW, panelH);
 
-    // Subtle desert texture patches
     for (let k = 0; k < 14; k++) {
       const rx = x1 + ((k * 37) % 100) / 100 * panelW;
       const ry = py + ((k * 53) % 100) / 100 * panelH;
@@ -2231,7 +2226,6 @@
     }
 
     if (isSolar) {
-      // Dark indigo-slate solar photovoltaic array strips (like Page 46 left)
       traceSolarPoly(x1, py, panelW, panelH, false);
       ctx.fillStyle = '#334059';
       ctx.fill();
@@ -2243,7 +2237,6 @@
       }
       ctx.restore();
     } else {
-      // Sweeping Rajasthan desert sand dune ripples
       traceDunePoly(x1, py, panelW, panelH, false);
       ctx.fillStyle = '#cf8555';
       ctx.fill();
@@ -2260,7 +2253,6 @@
       ctx.restore();
     }
 
-    // Vibrant sweeping orbital scanline over Panel 1
     const sLine = x1 + sweepRatio * panelW;
     ctx.beginPath();
     ctx.moveTo(sLine, py);
@@ -2273,11 +2265,11 @@
     drawRoundRect(ctx, x1, py, panelW, panelH, 6);
     ctx.strokeStyle = C.hairStrong; ctx.lineWidth = 1; ctx.stroke();
 
-    // --- PANEL 2: Ground Truth Solaris 3-Channel Mask (Pure Black + Crimson Red + Electric Yellow Border!) ---
+    // Panel 2: Solaris 3-channel Ground Truth Mask (true black mask background + crimson & yellow)
     ctx.save();
     drawRoundRect(ctx, x2, py, panelW, panelH, 6);
     ctx.clip();
-    ctx.fillStyle = '#050608';
+    ctx.fillStyle = '#090b0f';
     ctx.fillRect(x2, py, panelW, panelH);
 
     if (isSolar) traceSolarPoly(x2, py, panelW, panelH, false);
@@ -2292,37 +2284,26 @@
     drawRoundRect(ctx, x2, py, panelW, panelH, 6);
     ctx.strokeStyle = C.hairStrong; ctx.lineWidth = 1; ctx.stroke();
 
-    // --- PANEL 3: Model Prediction Mask sweeping in sync with orbital scan ---
+    // Panel 3: Synced Prediction Mask
     ctx.save();
     drawRoundRect(ctx, x3, py, panelW, panelH, 6);
     ctx.clip();
-    ctx.fillStyle = '#050608';
+    ctx.fillStyle = '#090b0f';
     ctx.fillRect(x3, py, panelW, panelH);
 
-    // Reveal prediction smoothly left-to-right as scan sweeps
     ctx.save();
     ctx.beginPath();
     ctx.rect(x3, py, panelW * sweepRatio, panelH);
     ctx.clip();
-    if (isSolar) {
-      traceSolarPoly(x3, py, panelW, panelH, true);
-      ctx.fillStyle = C.crimson;
-      ctx.fill();
-      // Subtle yellow-orange edge glow matching U-Net/Solaris visualization
-      ctx.strokeStyle = 'rgba(255, 228, 56, 0.55)';
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
-    } else {
-      traceDunePoly(x3, py, panelW, panelH, true);
-      ctx.fillStyle = C.crimson;
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 228, 56, 0.55)';
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
-    }
+    if (isSolar) traceSolarPoly(x3, py, panelW, panelH, true);
+    else traceDunePoly(x3, py, panelW, panelH, true);
+    ctx.fillStyle = C.crimson;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 228, 56, 0.58)';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
     ctx.restore();
 
-    // Synced bright scan beam on Panel 3
     const sLine3 = x3 + sweepRatio * panelW;
     ctx.beginPath();
     ctx.moveTo(sLine3, py);
@@ -2335,26 +2316,21 @@
     drawRoundRect(ctx, x3, py, panelW, panelH, 6);
     ctx.strokeStyle = C.orange; ctx.lineWidth = 1.1; ctx.stroke();
 
-    // Crisp bottom captions beneath the 3 panels
     const capY = py + panelH + 11;
     ctx.font = '600 8.5px "JetBrains Mono", monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = C.inkSoft;
     ctx.fillText('SATELLITE RGB', x1 + panelW * 0.5, capY);
-    ctx.fillStyle = C.yellow;
+    ctx.fillStyle = C.gtLabel;
     ctx.fillText('GROUND TRUTH', x2 + panelW * 0.5, capY);
     ctx.fillStyle = C.orange;
     ctx.fillText('PREDICTION', x3 + panelW * 0.5, capY);
   }
 
-  /* 12 — Bayesian Multi-Factor Fama-French Portfolio Optimization (STATIC / STAGNANT!)
-     Publication-grade static chart: 3 Fama-French factors -> Bayesian shrinkage ->
-     Markowitz efficient frontier across 30 U.S. industries showing -15% volatility. */
+  /* 12 — Static Fama-French Bayesian Multi-Factor Portfolio Optimization */
   function vizPortfolioStatic(ctx, w, h) {
     drawSubtleGrid(ctx, w, h, 24);
-
-    // Left compact inset: Fama-French 3-Factor Posterior Box
     const fx = 16;
     const fy = 16;
     const fw = Math.min(132, w * 0.30);
@@ -2394,7 +2370,7 @@
       ctx.fillText(`β=${f.val.toFixed(2)}`, fx + fw - 10, y);
 
       drawRoundRect(ctx, fx + 10, y + 13, barW, 6, 3);
-      ctx.fillStyle = 'rgba(255,255,255,0.07)';
+      ctx.fillStyle = C.track;
       ctx.fill();
       drawRoundRect(ctx, fx + 10, y + 13, barW * f.val, 6, 3);
       ctx.fillStyle = f.col;
@@ -2408,7 +2384,6 @@
     ctx.fillStyle = C.teal;
     ctx.fillText('Σ̂_Bayes → QP', fx + 10, fy + fh - 17);
 
-    // Right main plot: Static Markowitz Efficient Frontier (Risk σ vs Return E[r])
     const left = fx + fw + 26;
     const right = w - 18;
     const top = 22;
@@ -2416,7 +2391,6 @@
     const spanX = right - left;
     const spanY = bottom - top;
 
-    // Axes
     ctx.strokeStyle = C.hairStrong;
     ctx.lineWidth = 1.2;
     ctx.beginPath();
@@ -2428,7 +2402,6 @@
     const bayesY = (u) => bottom - spanY * (0.14 + 0.72 * Math.sqrt(Math.max(0.01, u)));
     const sampleY = (u) => bottom - spanY * (0.08 + 0.62 * Math.sqrt(Math.max(0.01, u - 0.08)));
 
-    // 30 deterministic U.S. industry portfolios scatter points
     for (let i = 0; i < 30; i++) {
       const u = 0.14 + ((i + 0.5) / 30) * 0.80;
       const spread = (Math.sin(i * 4.37 + 1.1) * 0.5 + 0.5) * spanY * (0.16 + 0.24 * (1 - u));
@@ -2436,11 +2409,10 @@
       const y = Math.min(bottom - 6, bayesY(u) + 12 + spread);
       ctx.beginPath();
       ctx.arc(x, y, 2.2, 0, Math.PI * 2);
-      ctx.fillStyle = i % 3 === 0 ? 'rgba(96, 148, 244, 0.62)' : 'rgba(243, 239, 232, 0.30)';
+      ctx.fillStyle = i % 3 === 0 ? C.blueLine : C.dotMuted;
       ctx.fill();
     }
 
-    // Baseline Sample-Covariance Frontier (dashed muted rose)
     ctx.beginPath();
     for (let i = 0; i <= 60; i++) {
       const u = 0.14 + (i / 60) * 0.80;
@@ -2449,13 +2421,14 @@
       if (i === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
-    ctx.strokeStyle = 'rgba(224, 108, 101, 0.55)';
+    ctx.strokeStyle = C.rose;
+    ctx.globalAlpha = 0.62;
     ctx.setLineDash([4, 3]);
     ctx.lineWidth = 1.5;
     ctx.stroke();
     ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
 
-    // Bayesian Fama-French Efficient Frontier (solid crisp teal)
     ctx.beginPath();
     for (let i = 0; i <= 70; i++) {
       const u = 0.05 + (i / 70) * 0.88;
@@ -2468,31 +2441,26 @@
     ctx.lineWidth = 2.2;
     ctx.stroke();
 
-    // Explicit comparison at equal target return: Sample Cov vs Bayesian (-15% volatility!)
     const optU = 0.30;
     const baseU = 0.50;
     const optX = left + optU * spanX;
     const optY = bayesY(optU);
     const baseX = left + baseU * spanX;
 
-    // Horizontal volatility reduction arrow (Baseline -> Bayesian)
     drawArrow(ctx, baseX - 5, optY, optX + 9, optY, C.amber, 1.6, 6);
 
-    // Baseline marker
     ctx.beginPath();
     ctx.arc(baseX, optY, 4.2, 0, Math.PI * 2);
     ctx.fillStyle = C.rose;
     ctx.fill();
 
-    // Bayesian optimal portfolio marker
     drawGlowDot(ctx, optX, optY, 5, C.orange, 14, 0.5);
     ctx.beginPath();
     ctx.arc(optX, optY, 5, 0, Math.PI * 2);
-    ctx.strokeStyle = C.ink;
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = C.panel;
+    ctx.lineWidth = 1.4;
     ctx.stroke();
 
-    // Clear callout labels
     ctx.font = '600 9px "JetBrains Mono", monospace';
     ctx.textAlign = 'center';
     ctx.fillStyle = C.amber;
@@ -2531,10 +2499,11 @@
   };
 
   /* ------------------------------------------------------------------------
-     Static Canvas Renderer (drawn once + on resize / filter reveal)
+     Static Canvas Renderer
      ------------------------------------------------------------------------ */
   const staticCanvases = [...document.querySelectorAll('.project-viz[data-static="true"]')];
   function renderStaticCanvases() {
+    syncPalette();
     staticCanvases.forEach((canvas) => {
       if (canvas.offsetParent === null) return;
       const fn = STATIC_DRAWERS[canvas.dataset.viz];
@@ -2544,8 +2513,6 @@
       fn(ctx, w, h);
     });
   }
-  renderStaticCanvases();
-  window.addEventListener('resize', renderStaticCanvases);
 
   /* ------------------------------------------------------------------------
      Viewport-Aware Animated Project Canvas Loop
@@ -2568,6 +2535,7 @@
   }
 
   function renderAnimatedProjects(now) {
+    syncPalette();
     const targets = reduceMotion ? animatedCanvases : [...visibleCanvases];
     targets.forEach((canvas) => {
       if (canvas.offsetParent === null) return;
@@ -2580,5 +2548,26 @@
 
     if (!reduceMotion) requestAnimationFrame(renderAnimatedProjects);
   }
+
+  /* ------------------------------------------------------------------------
+     Initialize Theme, Controls & Render Loops
+     ------------------------------------------------------------------------ */
+  applyTheme(savedTheme, false);
+  rebuildLabControls();
+  renderStaticCanvases();
+  window.addEventListener('resize', renderStaticCanvases);
+
+  if (themeToggle) {
+    themeToggle.addEventListener('click', () => {
+      const next = body.classList.contains('light') ? 'dark' : 'light';
+      applyTheme(next, true);
+      try {
+        localStorage.setItem('ov-theme-v3', next);
+      } catch (_) {}
+    });
+  }
+
+  requestAnimationFrame(renderAmbient);
+  requestAnimationFrame(renderHeroLab);
   requestAnimationFrame(renderAnimatedProjects);
 })();

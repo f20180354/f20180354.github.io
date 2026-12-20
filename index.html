@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=6" />
+  <link rel="stylesheet" href="styles.css?v=7" />
 </head>
 <body>
   <div class="bg-stage" aria-hidden="true">
@@ -184,7 +184,7 @@
           </div>
           <h3>Efficient and Scalable Optimization</h3>
           <p>
-            Training large neural networks requires optimization methods that respect the matrix structure of their weights without paying the full cost of second-order curvature. I study adaptive preconditioning and update schemes that use tractable approximations to the loss manifold's geometry, such as Gram-based curvature estimates and structured matrix updates, while adapting as local statistics shift during training.
+            Weights in large models are matrices and tensors, and full second-order methods are too expensive to run at scale. I work on adaptive preconditioning and matrix update schemes that approximate the curvature of the loss manifold (for example, through Gram-based statistics) and adjust as training statistics change.
           </p>
           <div class="tag-row">
             <span class="tag">Adaptive Optimization</span>
@@ -203,7 +203,7 @@
           </div>
           <h3>Data-Adaptive Fine-Tuning</h3>
           <p>
-            Low-rank adaptation relies on the observation that task-specific weight changes occupy low-dimensional subspaces, yet static per-layer adapters force every input and task through the same fixed subspace. I am interested in conditional and compositional adaptation, where reusable low-rank update bases are shared across layers and selected adaptively from the model's state and task context.
+            Standard low-rank adapters assign a separate fixed subspace to each layer for every input and task. I am interested in sharing a pool of low-rank update bases across layers so the model can pick and combine updates conditioned on its current state and the task.
           </p>
           <div class="tag-row">
             <span class="tag">Subspace Adaptation</span>
@@ -220,7 +220,7 @@
           </div>
           <h3>Causal Reasoning</h3>
           <p>
-            Causal inference differs from standard benchmark reasoning because identifiability is governed by graph structure, and a single query often admits an entire equivalence class of valid solutions. I study how to pair probabilistic generation in language models with structural causal criteria so that inference checks validity directly rather than relying on answer frequency.
+            In causal inference, identifiability depends on the graph, and one query can have multiple distinct valid solutions. Frequency-based aggregation over sampled LLM outputs can miss valid answers in this setting, so I study ways to combine language model generation with direct structural checks from the causal graph.
           </p>
           <div class="tag-row">
             <span class="tag">Causal Identifiability</span>
@@ -238,7 +238,7 @@
           </div>
           <h3>Stochastic and Geometric Methods</h3>
           <p>
-            Many sequential, physical, and control problems evolve on non-Euclidean manifolds or follow stochastic and differential laws that standard Euclidean training ignores. I study how geometric and probabilistic structure, including Lie-group representations, continuous-time stochastic processes, and derivative-free search, can guide learning when standard gradients are noisy or unavailable.
+            Some sequential, control, and physics problems have explicit structure like Lie-group symmetries, continuous-time noise, or differential equations. Across several projects, I have built models and derivative-free solvers around those properties in settings where standard Euclidean gradients are noisy or hard to compute.
           </p>
           <div class="tag-row">
             <span class="tag">Manifold Learning</span>
@@ -457,7 +457,7 @@
             </div>
             <h3><a href="https://neuristemic.ai/expertmuon-compass/" target="_blank" rel="noreferrer">ExpertMuon-Compass: Alignment-Guided Step Sizes for MoE Training</a></h3>
             <p>
-              Scales each expert's Muon update using expert-level and row-level gradient cosine alignment. In multi-seed FineWeb-Edu and multilingual pretraining, it matches or improves on Muon and NorMuon, shows larger gains under shifting expert data distributions, extends to JetMoE-8B continued pretraining, and comes with a perturbation bound.
+              Adjusts each expert's Muon step size using expert-level and row-level cosine alignment with the current gradient. Tested across multi-seed FineWeb-Edu and multilingual pretraining (where gains grow when expert data distributions shift) as well as JetMoE-8B continued pretraining, alongside a perturbation bound.
             </p>
             <div class="project-foot">
               <div class="tag-row">
@@ -487,7 +487,7 @@
             </div>
             <h3><a href="https://arxiv.org/abs/2605.08423" target="_blank" rel="noreferrer">Queryable LoRA: Instruction-Regularized Routing Over Shared Atoms</a></h3>
             <p>
-              Replaces static layer-local LoRA adapters with a shared memory of low-rank update atoms retrieved via blockwise attention over rank state and depth history, with task embeddings biasing atom selection. Raises Qwen-0.5B ARC from 55.99% (Text-to-LoRA) to 65.10–65.76% and beats RepLoRA on GPQA-Diamond, ARC, SuperGLUE, OpenBookQA, RACE, GSM8K, and Numina-Math.
+              Uses a shared memory of low-rank update atoms across layers, retrieved by blockwise attention over rank state and depth history and biased by a task embedding. Improved Qwen-0.5B ARC accuracy from 55.99% (Text-to-LoRA) to 65.10–65.76%, and beat RepLoRA across GPQA-Diamond, ARC, SuperGLUE, OpenBookQA, RACE, GSM8K, and Numina-Math.
             </p>
             <div class="project-foot">
               <div class="tag-row">
@@ -516,7 +516,7 @@
             </div>
             <h3><a href="https://arxiv.org/abs/2608.03506" target="_blank" rel="noreferrer">CALVER: Symbolic Verification for Best-of-K Causal Reasoning</a></h3>
             <p>
-              Shows why majority voting breaks when valid answers split across multiple distinct adjustment sets in causal graphs. Uses six symbolic graph checks to score sampled LLM traces and pick a valid adjustment set from the candidate pool.
+              Examines why majority voting fails on causal queries where several adjustment sets are valid. Applies six symbolic graph checks to sampled LLM reasoning traces to select a valid adjustment set from a Best-of-K pool.
             </p>
             <div class="project-foot">
               <div class="tag-row">
@@ -544,7 +544,7 @@
             </div>
             <h3><a href="https://doi.org/10.13140/RG.2.2.28155.14884" target="_blank" rel="noreferrer">Online Frame-wise Object State Change Detection (OSTC)</a></h3>
             <p>
-              Causal video detector using a frozen LongCLIP backbone, GPT-5 Nano state descriptions for 409 object state changes, and a GRU with classification and progress heads. Reaches 51.54% accuracy, 41.80% F1, 49.66% precision, and 41.36% end-state IoU on HowToChange, outperforming VidOSC at 0.13 s/frame on an NVIDIA GH200.
+              Online frame-by-frame video model using a frozen LongCLIP backbone, GPT-5 Nano descriptions for 409 object state changes, and a GRU with state and progress heads. On HowToChange, it reached 51.54% accuracy, 41.80% F1, 49.66% precision, and 41.36% end-state IoU (ahead of VidOSC) at 0.13 s/frame on an NVIDIA GH200.
             </p>
             <div class="project-foot">
               <div class="tag-row">
@@ -577,7 +577,7 @@
             </div>
             <h3>Empirical Evaluation of Mixture-of-Experts in Large Language Models</h3>
             <p>
-              Built a dataset of 347 LLMs using the Claude API to compare sparse MoE and dense models on MMLU, BBH, and GPQA. PCA and UMAP show MoE models cluster separately from dense models (driven by expert count and MoE layer count), with about 20% higher average accuracy (Wilcoxon p = 1.6×10⁻⁵) while efficiency differences were not significant (p = 0.10).
+              Collected benchmark and architecture data on 347 LLMs via the Claude API to compare sparse MoE and dense models on MMLU, BBH, and GPQA. In PCA and UMAP projections, MoE models separate from dense models by expert count and MoE layer count; they averaged about 20% higher accuracy (Wilcoxon p = 1.6×10⁻⁵), whereas efficiency differences were not statistically significant (p = 0.10).
             </p>
             <div class="project-foot">
               <div class="tag-row">
@@ -605,7 +605,7 @@
             </div>
             <h3><a href="https://arxiv.org/abs/2211.14517" target="_blank" rel="noreferrer">Particle-based Sparse Gaussian Process Optimizer (ParticleGP)</a></h3>
             <p>
-              Samples a Gaussian swarm of worker particles around the main agent (the Queen), computes gradients at the particle locations, and fits a multi-output Gaussian Process to predict the Queen's next update. Escapes narrow local minima on non-convex test functions and competes with Adam, RMSProp, NAdam, and AdaGrad on image classification.
+              Samples worker particles from a Gaussian neighborhood around a main agent (the Queen), evaluates gradients at those particles, and fits a multi-output Gaussian Process to predict the Queen's next step. Helps escape narrow local minima on non-convex test functions and performs competitively with Adam, RMSProp, NAdam, and AdaGrad on image classification.
             </p>
             <div class="project-foot">
               <div class="tag-row">
@@ -691,7 +691,7 @@
             </div>
             <h3>Lie-Group Latent Representations for Belief-Space Navigation</h3>
             <p>
-              Built a variational autoencoder with Lie-group latent representations for rigid-body attitude control and connected it with a belief-space navigation planner to generate robotic hand trajectories for a shadow-puppetry task, achieving higher success rates than baselines on small-scale benchmarks.
+              Built a variational autoencoder with Lie-group latent representations for rigid-body attitude control, then paired it with a belief-space navigation planner to generate robotic hand trajectories for shadow puppetry. Improved task success rates over baselines on small-scale benchmarks.
             </p>
             <div class="project-foot">
               <div class="tag-row">
@@ -748,7 +748,7 @@
             </div>
             <h3><a href="https://drive.google.com/file/d/16n66OoAE8bH7n3LNS28F-IpYqwW4fSf3/view?usp=sharing" target="_blank" rel="noreferrer">Satellite Image Segmentation at ISRO</a></h3>
             <p>
-              Built a semantic segmentation pipeline for detecting solar farms and sand dunes in Landsat-8 and Sentinel-2 imagery using Google Earth Engine, GeoPandas/Rasterio 256×256 tiling, and augmentation (~500 tiles). Trained U-Net (fastai/PyTorch, Dice-focal loss) and DeepLabV3+ (TensorFlow, Xception-65, ASPP), outperforming the prior model on unseen imagery.
+              Built a semantic segmentation pipeline for solar farms and sand dunes in Landsat-8 and Sentinel-2 imagery using Google Earth Engine, GeoPandas/Rasterio 256×256 tiling, and augmentation (~500 tiles). Trained U-Net (fastai/PyTorch, Dice-focal loss) and DeepLabV3+ (TensorFlow, Xception-65, ASPP) and improved segmentation quality over the earlier baseline on unseen tiles.
             </p>
             <div class="project-foot">
               <div class="tag-row">
@@ -778,7 +778,7 @@
             </div>
             <h3>Bayesian Multi-Factor Estimation for Portfolio Optimization</h3>
             <p>
-              Combined Markowitz quadratic programming with Bayesian Fama-French multi-factor return estimates and covariance modeling across 30 U.S. industry portfolios, reducing portfolio volatility by 15% relative to baseline sample estimates.
+              Combined Markowitz quadratic programming with Bayesian Fama-French multi-factor return estimates and covariance modeling across 30 U.S. industry portfolios. Lowered portfolio volatility by 15% compared to baseline sample estimates.
             </p>
             <div class="project-foot">
               <div class="tag-row">
@@ -999,7 +999,7 @@
     <span>Updated December 2026</span>
   </footer>
 
-  <script src="main.js?v=2" defer></script>
+  <script src="main.js?v=3" defer></script>
   <!-- Cloudflare Web Analytics --><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "39f635b25e3b45caa5c3749ddee9ea39"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>

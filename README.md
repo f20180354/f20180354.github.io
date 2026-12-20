@@ -1,2 +1,2 @@
 Website.
-Hi, a very warm welcome!
+Hello, a very warm welcome!
